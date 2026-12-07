@@ -1,0 +1,45 @@
+name: SpaceCraft 3D CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Unit Tests, Assets, Build & E2E
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript strict check
+        run: npm run typecheck
+
+      - name: ESLint check
+        run: npm run lint
+
+      - name: Vitest unit test suite
+        run: npm run test
+
+      - name: Validate binary GLB & catalog assets
+        run: npm run validate:assets
+
+      - name: Production Vite bundle build
+        run: npm run build
+
+      - name: Install Playwright Chromium for WebGL E2E
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright WebGL E2E tests
+        run: npm run test:e2e
