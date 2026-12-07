@@ -62,10 +62,14 @@ export function downloadSceneJson(doc: SceneDocument): void {
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+  anchor.style.display = 'none';
+  document.body.append(anchor);
+  try {
+    anchor.click();
+  } finally {
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
 }
 
 export function downloadShoppingListCsvFile(csvText: string, projectName: string): void {
@@ -79,10 +83,14 @@ export function downloadShoppingListCsvFile(csvText: string, projectName: string
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = `${safeName || 'living-space'}-shopping-list.csv`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+  anchor.style.display = 'none';
+  document.body.append(anchor);
+  try {
+    anchor.click();
+  } finally {
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
 }
 
 export function saveDraftToLocalStorage(

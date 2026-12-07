@@ -79,6 +79,16 @@ describe('Undo/Redo domain engine & store integration', () => {
     expect(useSceneStore.getState().isDirty).toBe(true);
   });
 
+  it('blocks floor furniture from floating outside a room while allowing normal positioned furniture', () => {
+    const curtains = useSceneStore.getState().addFurnitureFromCatalog('sim-curtains')!;
+    useSceneStore.getState().updateFurniture(curtains.id, { position: [20, 4.5, -12] });
+    expect(useSceneStore.getState().furniture[0]?.position).not.toEqual([20, 4.5, -12]);
+
+    const plant = useSceneStore.getState().addFurnitureFromCatalog('sim-potted-plant')!;
+    useSceneStore.getState().updateFurniture(plant.id, { position: [plant.position[0], 1.2, plant.position[2]] });
+    expect(useSceneStore.getState().furniture.find((f) => f.id === plant.id)?.position[1]).not.toBe(1.2);
+  });
+
   it('groups drag sessions into a single history entry and cancels cleanly', () => {
     const sofa = useSceneStore.getState().addFurnitureFromCatalog('sim-sofa-3seat')!;
     const beforeDragCount = useSceneStore.getState().history.past.length;

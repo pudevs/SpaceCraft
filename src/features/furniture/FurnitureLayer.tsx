@@ -13,16 +13,8 @@ const GlbFurnitureMesh = lazy(() =>
 import { useEditorStore } from '@/stores/useEditorStore';
 import { clampFurnitureToRoom, getScaledDimensions } from '@/engine/geometry/furnitureBounds';
 import { validateFurniturePlacement } from '@/engine/collision/collisionEngine';
-import {
-  resolveSupportSurfacePlacement,
-  resolveWallPlacement,
-} from '@/engine/surface/surfacePlacement';
-import {
-  computeSnappedPosition,
-  createEmptySnapMemory,
-  snapRotationRadians,
-  type SnapTargetObject,
-} from '@/engine/snapping/snappingEngine';
+import { resolveSupportSurfacePlacement, resolveWallPlacement } from '@/engine/surface/surfacePlacement';
+import { computeSnappedPosition, createEmptySnapMemory, snapRotationRadians, type SnapTargetObject } from '@/engine/snapping/snappingEngine';
 import { clampNumber, formatDimensions, radToDeg } from '@/utils/units';
 
 const HORIZONTAL_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -175,7 +167,6 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
     const isWallItem = allowedSurfaces.includes('wall') && !allowedSurfaces.includes('floor');
     const usesSupportSurface =
       allowedSurfaces.includes('tabletop') || allowedSurfaces.includes('shelf');
-
     const planeElevation = isWallItem ? 0 : instance.position[1];
     HORIZONTAL_PLANE.constant = -planeElevation;
 
@@ -207,7 +198,6 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
     let hasChanged = false;
     let cancelled = false;
     let pendingScaleRatio = 1;
-    let snapMemory = createEmptySnapMemory();
     let lastGuidesKey = '';
     let lastPreviewKey = '';
     let activeSurfaceType: SurfaceType = initialSurface;
@@ -220,8 +210,9 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
     let lastValidHostWall: WallId | null = initialHostWall;
     let latestSeverity: 'valid' | 'warning' | 'invalid' = 'valid';
     let latestInvalidMsg: string | undefined;
-
+    let snapMemory = createEmptySnapMemory();
     const allSceneFurniture = useSceneStore.getState().furniture;
+
     const publishPreviewValidation = (
       candPos: [number, number, number],
       candRotY: number,
@@ -246,8 +237,7 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
         getCatalogItem,
       });
       latestSeverity = check.severity;
-      const topIssue = check.issues[0];
-      latestInvalidMsg = topIssue?.message;
+      latestInvalidMsg = check.issues[0]?.message;
       if (check.severity !== 'invalid') {
         lastValidPos = [candPos[0], candPos[1], candPos[2]];
         lastValidRotY = candRotY;
@@ -255,6 +245,7 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
         lastValidParentId = candParent;
         lastValidHostWall = candWall;
       }
+      const topIssue = check.issues[0];
       const key = `${check.severity}:${topIssue?.message ?? ''}`;
       if (key !== lastPreviewKey) {
         lastPreviewKey = key;
@@ -265,17 +256,6 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
         });
       }
     };
-    const snapNeighbors: SnapTargetObject[] = allSceneFurniture
-      .filter((f) => f.id !== instance.id && f.parentId !== instance.id && f.visible !== false)
-      .map((f) => {
-        const cat = getCatalogItem(f.catalogId);
-        return {
-          id: f.id,
-          position: f.position,
-          dimensions: cat ? getScaledDimensions(cat.dimensions, f.scale) : FALLBACK_DIMENSIONS,
-          rotationY: f.rotationY,
-        };
-      });
 
     setIsDraggingFurniture(true);
     document.body.style.cursor = mode === 'rotate' ? 'ew-resize' : mode === 'scale' ? 'nwse-resize' : 'grabbing';
@@ -313,50 +293,27 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
 
       SCRATCH_RAYCASTER.setFromCamera(SCRATCH_NDC, camera);
 
-      // Wall-mounted items snap directly onto the 4 interior room walls in 3D & 2D
       if (mode === 'move' && isWallItem) {
         HORIZONTAL_PLANE.constant = 0;
         const hasFloorFallback = SCRATCH_RAYCASTER.ray.intersectPlane(HORIZONTAL_PLANE, SCRATCH_HIT);
         const wallResolved = resolveWallPlacement({
           ray: {
-            origin: [
-              SCRATCH_RAYCASTER.ray.origin.x,
-              SCRATCH_RAYCASTER.ray.origin.y,
-              SCRATCH_RAYCASTER.ray.origin.z,
-            ],
-            direction: [
-              SCRATCH_RAYCASTER.ray.direction.x,
-              SCRATCH_RAYCASTER.ray.direction.y,
-              SCRATCH_RAYCASTER.ray.direction.z,
-            ],
+            origin: [SCRATCH_RAYCASTER.ray.origin.x, SCRATCH_RAYCASTER.ray.origin.y, SCRATCH_RAYCASTER.ray.origin.z],
+            direction: [SCRATCH_RAYCASTER.ray.direction.x, SCRATCH_RAYCASTER.ray.direction.y, SCRATCH_RAYCASTER.ray.direction.z],
           },
-          fallbackXZ: hasFloorFallback
-            ? [SCRATCH_HIT.x, SCRATCH_HIT.z]
-            : [group.position.x, group.position.z],
+          fallbackXZ: hasFloorFallback ? [SCRATCH_HIT.x, SCRATCH_HIT.z] : [group.position.x, group.position.z],
           currentElevation: group.position.y,
           itemDimensions: scaledDims,
           room,
           gridSize: liveEditor.gridSnapSize,
           snapEnabled: liveEditor.snapEnabled,
         });
-
         activeSurfaceType = 'wall';
         activeParentId = null;
         activeHostWall = wallResolved.hostWall;
-        group.position.set(
-          wallResolved.position[0],
-          wallResolved.position[1],
-          wallResolved.position[2],
-        );
+        group.position.set(wallResolved.position[0], wallResolved.position[1], wallResolved.position[2]);
         group.rotation.y = wallResolved.rotationY;
-        publishPreviewValidation(
-          wallResolved.position,
-          wallResolved.rotationY,
-          instance.scale,
-          'wall',
-          null,
-          wallResolved.hostWall,
-        );
+        publishPreviewValidation(wallResolved.position, wallResolved.rotationY, instance.scale, 'wall', null, wallResolved.hostWall);
         hasChanged = true;
         invalidate();
         return;
@@ -366,17 +323,12 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
       if (!SCRATCH_RAYCASTER.ray.intersectPlane(HORIZONTAL_PLANE, SCRATCH_HIT)) return;
 
       if (mode === 'rotate') {
-        if (instance.surfaceType === 'wall') return;
         const currentAngle = Math.atan2(
           SCRATCH_HIT.x - initialPos[0],
           SCRATCH_HIT.z - initialPos[2],
         );
         const rawRot = initialRotY + (currentAngle - startAngle);
-        const nextRot = snapRotationRadians(
-          rawRot,
-          liveEditor.rotationSnapAngle,
-          liveEditor.snapEnabled,
-        );
+        const nextRot = snapRotationRadians(rawRot, liveEditor.rotationSnapAngle, liveEditor.snapEnabled);
         const rotClamped = clampFurnitureToRoom(
           [group.position.x, initialPos[1], group.position.z],
           scaledDims,
@@ -396,12 +348,6 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
         const dist = Math.hypot(SCRATCH_HIT.x - initialPos[0], SCRATCH_HIT.z - initialPos[2]);
         pendingScaleRatio = clampNumber(dist / startDist, 0.5, 2.2);
         group.scale.set(pendingScaleRatio, 1, pendingScaleRatio);
-        const trialScale: [number, number, number] = [
-          clampNumber(instance.scale[0] * pendingScaleRatio, 0.4, 2.5),
-          instance.scale[1],
-          clampNumber(instance.scale[2] * pendingScaleRatio, 0.4, 2.5),
-        ];
-        publishPreviewValidation(initialPos, initialRotY, trialScale);
         hasChanged = true;
         invalidate();
         return;
@@ -411,7 +357,6 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
       const rawX = SCRATCH_HIT.x + dragOffsetX;
       const rawZ = SCRATCH_HIT.z + dragOffsetZ;
 
-      // Tabletop & Shelf items detect supporting furniture surfaces dynamically
       if (usesSupportSurface) {
         const supportHit = resolveSupportSurfacePlacement({
           movingId: instance.id,
@@ -423,39 +368,32 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
           furniture: allSceneFurniture,
           getCatalogItem,
         });
-
         if (supportHit) {
           activeSurfaceType = supportHit.surfaceType;
           activeParentId = supportHit.parentId;
           activeHostWall = null;
-          if (lastGuidesKey !== '') {
-            lastGuidesKey = '';
-            liveEditor.setActiveSnapGuides([]);
-          }
-          group.position.set(
-            supportHit.position[0],
-            supportHit.position[1],
-            supportHit.position[2],
-          );
-          publishPreviewValidation(
-            supportHit.position,
-            group.rotation.y,
-            instance.scale,
-            supportHit.surfaceType,
-            supportHit.parentId,
-            null,
-          );
+          group.position.set(supportHit.position[0], supportHit.position[1], supportHit.position[2]);
+          publishPreviewValidation(supportHit.position, group.rotation.y, instance.scale, supportHit.surfaceType, supportHit.parentId, null);
           hasChanged = true;
           invalidate();
           return;
         }
-
-        // Off all compatible tables/shelves -> drop preview to floor so validation highlights unsupported state
         activeSurfaceType = 'floor';
         activeParentId = null;
         activeHostWall = null;
       }
 
+      const snapNeighbors: SnapTargetObject[] = allSceneFurniture
+        .filter((f) => f.id !== instance.id && f.parentId !== instance.id && f.visible !== false)
+        .map((f) => {
+          const cat = getCatalogItem(f.catalogId);
+          return {
+            id: f.id,
+            position: f.position,
+            dimensions: cat ? getScaledDimensions(cat.dimensions, f.scale) : FALLBACK_DIMENSIONS,
+            rotationY: f.rotationY,
+          };
+        });
       const snapped = computeSnappedPosition({
         rawPosition: [rawX, usesSupportSurface ? 0 : initialPos[1], rawZ],
         movingId: instance.id,
@@ -473,15 +411,10 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
         previousMemory: snapMemory,
       });
       snapMemory = snapped.memory;
-
-      const nextGuidesKey = snapped.guides
-        .map((g) => `${g.axis}:${g.start[0].toFixed(2)},${g.start[2].toFixed(2)}->${g.end[0].toFixed(2)},${g.end[2].toFixed(2)}`)
-        .join('|');
-      if (nextGuidesKey !== lastGuidesKey) {
-        lastGuidesKey = nextGuidesKey;
-        liveEditor.setActiveSnapGuides(snapped.guides);
+      if (lastGuidesKey !== '') {
+        lastGuidesKey = '';
+        liveEditor.setActiveSnapGuides([]);
       }
-
       group.position.set(snapped.position[0], snapped.position[1], snapped.position[2]);
       publishPreviewValidation(snapped.position, group.rotation.y);
       hasChanged = true;
@@ -510,9 +443,7 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
       if (mode === 'scale' && catalogItem?.allowResize) {
         group.scale.set(1, 1, 1);
         if (latestSeverity === 'invalid') {
-          useEditorStore
-            .getState()
-            .pushToast('Resize blocked', 'warning', latestInvalidMsg ?? 'Target size collides with room or furniture.');
+          useEditorStore.getState().pushToast('Resize blocked', 'warning', latestInvalidMsg ?? 'Target size collides with room or furniture.');
           invalidate();
           return;
         }
@@ -531,20 +462,17 @@ function FurnitureItemNode({ instance, isSelected, room, shadows }: FurnitureNod
         return;
       }
 
-      // If released on an invalid placement, snap back cleanly to nearest valid pose (or initial pose)
       if (latestSeverity === 'invalid') {
         group.position.set(lastValidPos[0], lastValidPos[1], lastValidPos[2]);
         group.rotation.set(0, lastValidRotY, 0);
         activeSurfaceType = lastValidSurface;
         activeParentId = lastValidParentId;
         activeHostWall = lastValidHostWall;
-        useEditorStore
-          .getState()
-          .pushToast(
-            'Placement blocked',
-            'warning',
-            latestInvalidMsg ?? 'Restored to nearest valid position.',
-          );
+        useEditorStore.getState().pushToast(
+          'Placement blocked',
+          'warning',
+          latestInvalidMsg ?? 'Restored to the nearest valid position.',
+        );
         const movedFromStart =
           Math.hypot(lastValidPos[0] - initialPos[0], lastValidPos[2] - initialPos[2]) > 0.002 ||
           Math.abs(lastValidPos[1] - initialPos[1]) > 0.002 ||

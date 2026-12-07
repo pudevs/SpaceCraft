@@ -2,7 +2,13 @@
 
 ## Current Milestone
 
-**Phase 3 — MVP Completion & Release Candidate (Milestones 3.0 through 3.6 Completed; Physical Mobile & iPad Hardware Validation Pending)**
+**Phase 4 — External Assets & Custom Furniture (Milestone 4.1 IN_PROGRESS — Secure GLB Import Validator)**
+
+### Phase 4 Atomic Task Log
+- **[DONE] DOM Remount Hardening:** Removed React StrictMode mount doubling, and replaced direct `appendChild`/`removeChild` download flows with isolated `anchor.remove()` cleanup for JSON, CSV, and PNG exports to prevent stale DOM/React reconciliation failures.
+- **[DONE] Placement Correction:** Restored realistic room bounds, floor/tabletop/wall support checks, collision blocking, door clearance, wall snapping, tabletop/shelf magnetic snapping, and room-resize clamping. Curtains are the intentional exception: they may overlap a window opening but remain constrained to an interior wall. Explicit object lock remains the only manual transform lock.
+- **[DONE] Task 4.0.1:** Audited Phase 3 baseline (`47` catalog items, `57/57` unit tests, `433.89 KB` gzip initial JS, `9/9` Playwright WebGL E2E tests after adding Dashboard transition wait in `e2e/phase3.spec.ts`), verified Git status (`main` at `10f2e2e`), and hardened `.gitignore`.
+- **[IN_PROGRESS] Task 4.1.1:** Implement pure TypeScript GLB binary security & performance validator (`src/engine/validation/glbValidator.ts`) + deterministic binary fixture builder & unit tests (`src/tests/glbValidator.test.ts`).
 
 ---
 

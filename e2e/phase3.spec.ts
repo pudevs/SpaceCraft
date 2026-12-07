@@ -217,6 +217,7 @@ test.describe('SpaceCraft 3D — Phase 3 MVP End-to-End Flows', () => {
 
     // 3. Import legacy v0 JSON on Dashboard + re-import exported backup after deletion
     await page.getByRole('button', { name: 'Open Projects Dashboard' }).click();
+    await expect(page.getByText('Studio Projects')).toBeVisible();
     const dashFileInput = page.locator('input[type="file"]');
 
     // Reject broken JSON on Dashboard

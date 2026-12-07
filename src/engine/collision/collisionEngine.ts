@@ -86,6 +86,7 @@ function checkWallMountedOpeningConflict(
 ): Opening | null {
   const hostWall = vol.instance.hostWall;
   if (!hostWall) return null;
+  if (vol.catalog?.proceduralKind === 'curtains') return null;
 
   const interiorSpan = getWallSpan(room, hostWall);
   const halfSpan = interiorSpan / 2;

@@ -143,9 +143,13 @@ function ViewportBridge() {
         const link = document.createElement('a');
         link.href = dataUrl;
         link.download = `${name || 'living-space'}-${modeSuffix}.png`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        link.style.display = 'none';
+        document.body.append(link);
+        try {
+          link.click();
+        } finally {
+          link.remove();
+        }
 
         editor.pushToast(
           'PNG image exported',

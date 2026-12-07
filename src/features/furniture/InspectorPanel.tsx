@@ -221,7 +221,6 @@ export function InspectorPanel() {
           </div>
         )}
 
-        {/* Contextual Placement Validation Status (Valid / Warning / Invalid) */}
         {validation && (
           <div
             className={cn(
@@ -237,7 +236,7 @@ export function InspectorPanel() {
             {validation.severity === 'valid' ? (
               <div className="flex items-center gap-1.5 font-medium">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                <span>Valid placement — clear of walls, doors, and collisions.</span>
+                <span>Valid placement — supported and clear of unsafe collisions.</span>
               </div>
             ) : (
               validation.issues.map((issue, idx) => (
@@ -301,7 +300,7 @@ export function InspectorPanel() {
             <label key={label} className="space-y-1">
               <span className="text-[10px] text-neutral-500">{label}</span>
               <NumericInput
-                disabled={isLocked}
+                disabled={isLocked || selected.surfaceType === 'wall'}
                 step={step}
                 value={metersToUnit(selected.position[idx], unit)}
                 onCommit={(v) => {

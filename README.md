@@ -67,6 +67,7 @@ npm run dev
 
 - [AGENTS.md](./AGENTS.md) — Engineering rules & quick onboarding for AI Coding Agents
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — System architecture, data flow, coordinate system, IndexedDB & GLB pipeline
+- [docs/FILE_GUIDE.md](./docs/FILE_GUIDE.md) — Vietnamese map of project files, responsibilities, relationships, cautions, and upgrade priorities
 - [docs/ROADMAP.md](./docs/ROADMAP.md) — Phase 1 through Phase 7 roadmap and completion criteria
 - [docs/PROGRESS.md](./docs/PROGRESS.md) — Detailed implementation log, milestone checklist, test & benchmark results
 - [docs/PERFORMANCE.md](./docs/PERFORMANCE.md) — Performance budgets, Phase 2 vs Phase 3 WebGL telemetry, and 5-cycle memory stress report

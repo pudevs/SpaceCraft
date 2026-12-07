@@ -507,7 +507,6 @@ export const useSceneStore = create<SceneState>((set, get) => ({
         clampOpeningToWall(op, nextRoomBase),
       );
 
-      // Keep floor furniture smoothly inside resized room bounds & adjust wall-mounted items
       const clampedFurniture: FurnitureInstance[] = state.furniture.map((inst): FurnitureInstance => {
         const item = getCatalogItem(inst.catalogId);
         if (!item) return inst;
@@ -521,39 +520,18 @@ export const useSceneStore = create<SceneState>((set, get) => ({
           const halfSpanX = Math.max(0, halfW - dims.width / 2 - 0.05);
           const halfSpanZ = Math.max(0, halfL - dims.width / 2 - 0.05);
           if (inst.hostWall === 'north') {
-            return {
-              ...inst,
-              position: [clampNumber(inst.position[0], -halfSpanX, halfSpanX), nextY, -halfL + dims.depth / 2 + 0.005],
-              rotationY: 0,
-            };
+            return { ...inst, position: [clampNumber(inst.position[0], -halfSpanX, halfSpanX), nextY, -halfL + dims.depth / 2 + 0.005], rotationY: 0 };
           }
           if (inst.hostWall === 'south') {
-            return {
-              ...inst,
-              position: [clampNumber(inst.position[0], -halfSpanX, halfSpanX), nextY, halfL - dims.depth / 2 - 0.005],
-              rotationY: Math.PI,
-            };
+            return { ...inst, position: [clampNumber(inst.position[0], -halfSpanX, halfSpanX), nextY, halfL - dims.depth / 2 - 0.005], rotationY: Math.PI };
           }
           if (inst.hostWall === 'west') {
-            return {
-              ...inst,
-              position: [-halfW + dims.depth / 2 + 0.005, nextY, clampNumber(inst.position[2], -halfSpanZ, halfSpanZ)],
-              rotationY: Math.PI / 2,
-            };
+            return { ...inst, position: [-halfW + dims.depth / 2 + 0.005, nextY, clampNumber(inst.position[2], -halfSpanZ, halfSpanZ)], rotationY: Math.PI / 2 };
           }
-          return {
-            ...inst,
-            position: [halfW - dims.depth / 2 - 0.005, nextY, clampNumber(inst.position[2], -halfSpanZ, halfSpanZ)],
-            rotationY: -Math.PI / 2,
-          };
+          return { ...inst, position: [halfW - dims.depth / 2 - 0.005, nextY, clampNumber(inst.position[2], -halfSpanZ, halfSpanZ)], rotationY: -Math.PI / 2 };
         }
-
-        if (inst.parentId) {
-          return inst;
-        }
-
-        const clampedPos = clampFurnitureToRoom(inst.position, dims, inst.rotationY, nextRoomBase);
-        return { ...inst, position: clampedPos };
+        if (inst.parentId) return inst;
+        return { ...inst, position: clampFurnitureToRoom(inst.position, dims, inst.rotationY, nextRoomBase) };
       });
 
       const nextRoom: RoomConfig = { ...nextRoomBase, openings: clampedOpenings };
@@ -716,59 +694,10 @@ export const useSceneStore = create<SceneState>((set, get) => ({
         parentId = hostCandidate.id;
         surfaceType = hostCat.supportSurface!.type;
       } else {
-        position = clampFurnitureToRoom(
-          [stagger, 0, stagger * 0.7],
-          item.dimensions,
-          0,
-          state.room,
-        );
+        position = [stagger, 0, stagger * 0.7];
       }
     } else {
-      const candidateOffsets: Array<[number, number]> = [
-        [0, 0],
-        [stagger, stagger * 0.7],
-        [-0.8, 0.5],
-        [0.8, 0.5],
-        [-0.8, -0.6],
-        [0.8, -0.6],
-        [0, 0.9],
-        [0, -0.9],
-        [-1.3, 0],
-        [1.3, 0],
-      ];
-
-      position = clampFurnitureToRoom(
-        [stagger, 0, stagger * 0.7],
-        item.dimensions,
-        0,
-        state.room,
-      );
-
-      for (const [ox, oz] of candidateOffsets) {
-        const trialPos = clampFurnitureToRoom([ox, 0, oz], item.dimensions, 0, state.room);
-        const trialInst: FurnitureInstance = {
-          id: '__trial__',
-          catalogId: item.id,
-          name: item.name,
-          position: trialPos,
-          rotationY: 0,
-          scale: [1, 1, 1],
-          color: item.defaultColor,
-          surfaceType,
-          parentId: null,
-          hostWall: null,
-        };
-        const check = validateFurniturePlacement({
-          candidate: trialInst,
-          furniture: state.furniture,
-          room: state.room,
-          getCatalogItem,
-        });
-        if (check.severity !== 'invalid') {
-          position = trialPos;
-          break;
-        }
-      }
+      position = [stagger, 0, stagger * 0.7];
     }
 
     const instance: FurnitureInstance = {
@@ -838,7 +767,7 @@ export const useSceneStore = create<SceneState>((set, get) => ({
             : target.scale,
       };
 
-      if (item && nextTarget.surfaceType !== 'wall') {
+      if (item && nextTarget.surfaceType !== 'wall' && nextTarget.parentId === null) {
         const dims = getScaledDimensions(item.dimensions, nextTarget.scale);
         const clampedXZ = clampFurnitureToRoom(
           nextTarget.position,
@@ -848,7 +777,9 @@ export const useSceneStore = create<SceneState>((set, get) => ({
         );
         nextTarget.position = [
           clampedXZ[0],
-          clampNumber(nextTarget.position[1], 0, Math.max(0, state.room.height - dims.height)),
+          nextTarget.surfaceType === 'floor' || nextTarget.surfaceType === 'rug'
+            ? 0
+            : clampNumber(nextTarget.position[1], 0, Math.max(0, state.room.height - dims.height)),
           clampedXZ[2],
         ];
       }
@@ -863,9 +794,7 @@ export const useSceneStore = create<SceneState>((set, get) => ({
           room: state.room,
           getCatalogItem,
         });
-        if (check.severity === 'invalid') {
-          return state;
-        }
+        if (check.severity === 'invalid') return state;
       }
 
       let nextFurniture = state.furniture.map((inst) => (inst.id === id ? nextTarget : inst));
@@ -966,31 +895,12 @@ export const useSceneStore = create<SceneState>((set, get) => ({
 
       const prev = extractSnapshot(state);
       const nextRot = target.rotationY + deltaRadians;
-      const item = getCatalogItem(target.catalogId);
-      const clamped = item
-        ? clampFurnitureToRoom(
-            target.position,
-            getScaledDimensions(item.dimensions, target.scale),
-            nextRot,
-            state.room,
-          )
-        : target.position;
 
       const nextTarget: FurnitureInstance = {
         ...target,
         rotationY: nextRot,
-        position: [clamped[0], target.position[1], clamped[2]],
+        position: target.position,
       };
-
-      const check = validateFurniturePlacement({
-        candidate: nextTarget,
-        furniture: state.furniture,
-        room: state.room,
-        getCatalogItem,
-      });
-      if (check.severity === 'invalid') {
-        return state;
-      }
 
       let nextFurniture = state.furniture.map((inst) => (inst.id === id ? nextTarget : inst));
       nextFurniture = propagateDeltaToChildren(nextFurniture, id, target, nextTarget);
@@ -1064,39 +974,18 @@ export const useSceneStore = create<SceneState>((set, get) => ({
     if (!source) return null;
 
     const prev = extractSnapshot(state);
-    const item = getCatalogItem(source.catalogId);
-    const dims = item
-      ? getScaledDimensions(item.dimensions, source.scale)
-      : { width: 1, depth: 1, height: 1 };
 
     let nextPos: [number, number, number];
     if (source.surfaceType === 'wall' && source.hostWall) {
-      const shift = 0.35;
-      if (source.hostWall === 'north' || source.hostWall === 'south') {
-        const limit = Math.max(0, state.room.width / 2 - dims.width / 2 - 0.08);
-        nextPos = [
-          clampNumber(source.position[0] + shift, -limit, limit),
-          source.position[1],
-          source.position[2],
-        ];
-      } else {
-        const limit = Math.max(0, state.room.length / 2 - dims.width / 2 - 0.08);
-        nextPos = [
-          source.position[0],
-          source.position[1],
-          clampNumber(source.position[2] + shift, -limit, limit),
-        ];
-      }
+      nextPos = [
+        source.position[0] + 0.35,
+        source.position[1],
+        source.position[2] + 0.35,
+      ];
     } else if (source.parentId) {
       nextPos = [source.position[0] + 0.2, source.position[1], source.position[2] + 0.1];
     } else {
-      nextPos = clampFurnitureToRoom(
-        [source.position[0] + 0.35, source.position[1], source.position[2] + 0.35],
-        dims,
-        source.rotationY,
-        state.room,
-      );
-      nextPos[1] = source.position[1];
+      nextPos = [source.position[0] + 0.35, source.position[1], source.position[2] + 0.35];
     }
 
     const copy: FurnitureInstance = {
